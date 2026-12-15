@@ -2,3 +2,6 @@
 # will have compiled files and executables
 /target/
 /gen/schemas
+
+# Android release signing keystore (must never be committed)
+nuketv-release.keystore
