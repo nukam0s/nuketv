@@ -2,7 +2,7 @@
   border-radius: 0.25rem;
   height: 4.5em;
   width: 100%;
-  background: #343a40;
+  background: var(--nuke-surface);
   overflow-y: hidden;
   overflow-x: hidden;
   user-select: none;
@@ -25,7 +25,7 @@
 
 .channel-source {
   font-size: 0.75rem;
-  color: #adb5bd;
+  color: var(--nuke-text-muted);
   text-overflow: ellipsis;
   overflow: hidden;
   white-space: nowrap;
@@ -47,7 +47,7 @@
 }
 
 .channel:hover {
-  background: #007bff;
+  background: var(--nuke-primary-deep);
   cursor: pointer;
 }
 
@@ -57,11 +57,11 @@
 
 .channel:focus {
   outline: none;
-  box-shadow: 0 0 0 0.25rem rgba(13, 109, 253, 0.7);
+  box-shadow: var(--nuke-focus-ring);
 }
 
 .playing {
-  background: #0048ff;
+  background: var(--nuke-primary-deep);
   animation-name: pulse;
   animation-timing-function: ease-in-out;
   animation-iteration-count: infinite;
@@ -69,7 +69,7 @@
 }
 
 .playing:hover {
-  background: red;
+  background: var(--nuke-primary-darker);
 }
 
 @keyframes pulse {

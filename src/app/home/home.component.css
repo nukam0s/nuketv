@@ -25,7 +25,7 @@
 .filterBox {
   border-radius: 10px;
   padding: 10px;
-  background-color: #343a40;
+  background-color: var(--nuke-surface);
   display: block;
   width: fit-content;
 }
@@ -89,7 +89,7 @@
   right: 2rem;
   width: 3rem;
   height: 3rem;
-  background-color: #0d6efd;
+  background-color: var(--nuke-primary-deep);
   border-radius: 50%;
   display: flex;
   justify-content: center;
@@ -103,7 +103,7 @@
 
 .scroll-to-top:hover {
   transform: scale(1.1);
-  background-color: #0b5ed7;
+  background-color: var(--nuke-primary-darker);
 }
 
 .scroll-to-top svg {
@@ -141,4 +141,30 @@
   opacity: 0.5;
   cursor: not-allowed;
   pointer-events: none;
+}
+
+.sources-chevron {
+  height: 1rem;
+  width: 1rem;
+  margin-left: 0.35rem;
+  vertical-align: -0.125em;
+}
+
+.source-eye {
+  height: 1.25rem;
+  width: 1.25rem;
+  margin-right: 0.5rem;
+  flex-shrink: 0;
+  color: var(--nuke-primary);
+}
+
+.source-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.source-item-hidden .source-eye,
+.source-item-hidden .source-name {
+  color: var(--nuke-text-muted);
 }

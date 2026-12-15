@@ -3,24 +3,117 @@
 @import "@angular/material/prebuilt-themes/pink-bluegrey.css";
 @import "./assets/css/roboto.css";
 
-body {
-  background-color: #202124;
-  color: white;
+/* ============================================================
+   NukeTV brand palette
+   Derived from the new app icon (src/assets/nuke-iptv.png):
+   a dark, ember-orange "nuclear" glow. Single source of truth
+   for the re-theme. Kept as a dark TV/IPTV player theme.
+   ============================================================ */
+:root {
+  /* Brand accents — ember orange */
+  --nuke-primary: #e08020;        /* bright ember-orange (icons, links, glows) */
+  --nuke-primary-bright: #ffa24d; /* lighter accent for hovers on dark */
+  --nuke-primary-deep: #c04000;   /* burnt orange — filled buttons/active (AA 5.3:1 on white) */
+  --nuke-primary-darker: #9a3400; /* pressed / deeper hover */
+  --nuke-glow: #ff8c20;           /* focus ring / radial glow */
+  --nuke-secondary: #802000;      /* deep rust (gradient stop) */
+
+  /* Surfaces — warm near-black */
+  --nuke-bg: #16110b;             /* app background */
+  --nuke-surface: #221810;        /* tiles, cards, panels */
+  --nuke-surface-2: #2c1e13;      /* elevated surfaces / modals */
+  --nuke-border: #3b2a18;         /* warm subtle borders */
+
+  /* Text */
+  --nuke-text: #f5efe6;           /* warm off-white */
+  --nuke-text-muted: #a89a88;     /* warm muted grey */
+
+  /* Focus ring */
+  --nuke-focus-ring: 0 0 0 0.25rem rgba(224, 128, 32, 0.5);
+
+  /* Bootstrap brand override */
+  --bs-primary: #c04000;
+  --bs-primary-rgb: 192, 64, 0;
+  --bs-link-color: #e08020;
+  --bs-link-hover-color: #ffa24d;
 }
 
+body {
+  background-color: var(--nuke-bg);
+  color: var(--nuke-text);
+}
+
+/* --- Bootstrap primary re-theme (buttons, links, focus) --- */
+.btn-primary {
+  --bs-btn-bg: var(--nuke-primary-deep);
+  --bs-btn-border-color: var(--nuke-primary-deep);
+  --bs-btn-hover-bg: var(--nuke-primary-darker);
+  --bs-btn-hover-border-color: var(--nuke-primary-darker);
+  --bs-btn-active-bg: var(--nuke-primary-darker);
+  --bs-btn-active-border-color: var(--nuke-primary-darker);
+  --bs-btn-disabled-bg: var(--nuke-primary-deep);
+  --bs-btn-disabled-border-color: var(--nuke-primary-deep);
+  --bs-btn-focus-shadow-rgb: 224, 128, 32;
+}
+
+.btn-outline-primary {
+  --bs-btn-color: var(--nuke-primary);
+  --bs-btn-border-color: var(--nuke-primary);
+  --bs-btn-hover-bg: var(--nuke-primary-deep);
+  --bs-btn-hover-border-color: var(--nuke-primary-deep);
+  --bs-btn-active-bg: var(--nuke-primary-deep);
+  --bs-btn-active-border-color: var(--nuke-primary-deep);
+  --bs-btn-disabled-color: var(--nuke-primary);
+  --bs-btn-disabled-border-color: var(--nuke-primary);
+  --bs-btn-focus-shadow-rgb: 224, 128, 32;
+}
+
+.form-control:focus {
+  border-color: var(--nuke-primary);
+  box-shadow: 0 0 0 0.25rem rgba(224, 128, 32, 0.25);
+}
+
+.form-check-input:checked {
+  background-color: var(--nuke-primary-deep);
+  border-color: var(--nuke-primary-deep);
+}
+
+.form-check-input:focus {
+  border-color: var(--nuke-primary);
+  box-shadow: 0 0 0 0.25rem rgba(224, 128, 32, 0.25);
+}
+
+/* --- Angular Material (mat-menu) re-theme — replace pink accent --- */
+.mat-mdc-menu-panel {
+  --mat-menu-container-color: var(--nuke-surface-2);
+  background-color: var(--nuke-surface-2) !important;
+}
+
+.mat-mdc-menu-item {
+  --mat-menu-item-label-text-color: var(--nuke-text);
+  --mat-menu-item-hover-state-layer-color: rgba(224, 128, 32, 0.14);
+  --mat-menu-item-focus-state-layer-color: rgba(224, 128, 32, 0.2);
+  color: var(--nuke-text);
+}
+
+.mat-mdc-menu-item:hover:not([disabled]) {
+  background-color: rgba(224, 128, 32, 0.14);
+}
+
+/* --- Help modal --- */
 .help-modal__container {
   .help-modal {
-    background-color: #202124 !important;
+    background-color: var(--nuke-bg) !important;
 
     .item {
-      background-color: #202124 !important;
+      background-color: var(--nuke-bg) !important;
 
       .key {
-        background-color: #202124 !important;
+        background-color: var(--nuke-bg) !important;
       }
 
       .description {
-        color: white !important;
+        color: var(--nuke-text) !important;
       }
     }
   }
@@ -28,7 +121,7 @@ body {
 
 .modal-content {
   border-radius: 22px !important;
-  background-color: #292b2c;
+  background-color: var(--nuke-surface-2);
 }
 
 .selectable {

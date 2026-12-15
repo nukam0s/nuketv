@@ -13,4 +13,6 @@ export class Source {
   max_streams?: number;
   stream_user_agent?: string;
   last_updated?: number;
+  order_index?: number | null;
+  is_visible?: boolean;
 }

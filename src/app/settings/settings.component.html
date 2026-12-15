@@ -40,6 +40,18 @@
 
   <div class="row mt-3 align-items-center">
     <div class="col-4">
+      <span [ngbTooltip]="
+          'Full path to mpv.exe (e.g. C:\\Program Files\\mpv\\mpv.exe). Leave empty to auto-detect from PATH or the app folder.'
+        ">MPV executable path</span>
+    </div>
+    <div class="col">
+      <input id="mpvPath" class="form-control" [(ngModel)]="settings.mpv_path" (change)="updateSettings()"
+        placeholder="Auto-detect (optional full path to mpv.exe)" />
+    </div>
+  </div>
+
+  <div class="row mt-3 align-items-center">
+    <div class="col-4">
       <span>Default view</span>
     </div>
     <div class="col">
@@ -177,12 +189,22 @@
   </div>
 
   <h2 class="mt-4 mb-4 text-center">Sources</h2>
-  <ng-container *ngFor="let source of sources; let i = index">
-    <div [ngClass]="{ 'mt-3': i != 0 }">
+  <div cdkDropList class="source-list" [cdkDropListData]="sources" (cdkDropListDropped)="drop($event)">
+    <div *ngFor="let source of sources; let i = index"
+      cdkDrag
+      [cdkDragData]="source"
+      class="source-drag-row"
+      [ngClass]="{ 'mt-3': i != 0 }">
+      <span cdkDragHandle class="drag-handle" ngbTooltip="Drag to reorder">
+        <svg fill="currentColor" viewBox="0 0 24 24">
+          <path
+            d="M9,3H11V5H9V3M13,3H15V5H13V3M9,7H11V9H9V7M13,7H15V9H13V7M9,11H11V13H9V11M13,11H15V13H13V11M9,15H11V17H9V15M13,15H15V17H13V15M9,19H11V21H9V19M13,19H15V21H13V19Z" />
+        </svg>
+      </span>
       <app-source-tile [source]="source"
         [expiry]="source.source_type == 2 ? expiries[source.id!] : undefined"></app-source-tile>
     </div>
-  </ng-container>
+  </div>
 
   <div class="mt-4 d-flex flex-wrap gap-3">
     <button [disabled]="memory.Loading" (click)="addSource()" class="btn btn-primary d-inline-flex align-items-center">
@@ -221,9 +243,9 @@
 <div class="author mt-5 mb-4">
   <p>
     <a href="https://github.com/Fredolx/open-tv/discussions/69" target="_blank">
-      Made by Frédéric Lachapelle with ❤️
-      <br />Please consider donating to support future updates <br />Fred TV is currently not
-      sustainable and needs your support
+      Made by Frédéric Lachapelle (Fredolx) with ❤️
+      <br />Please consider donating to support future open-tv updates
+      <br />NukeTV is a fork of open-tv (FredTV); donations go to the original author
     </a>
   </p>
 </div>

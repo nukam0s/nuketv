@@ -6,6 +6,7 @@ use directories::UserDirs;
 use crate::{sql, types::Settings};
 
 pub const MPV_PARAMS: &str = "mpvParams";
+pub const MPV_PATH: &str = "mpvPath";
 pub const USE_STREAM_CACHING: &str = "useStreamingCaching";
 pub const RECORDING_PATH: &str = "recordingPath";
 pub const DEFAULT_VIEW: &str = "defaultView";
@@ -23,6 +24,7 @@ pub fn get_settings() -> Result<Settings> {
     let map = sql::get_settings()?;
     let settings = Settings {
         mpv_params: map.get(MPV_PARAMS).map(|s| s.to_string()),
+        mpv_path: map.get(MPV_PATH).map(|s| s.to_string()),
         recording_path: map.get(RECORDING_PATH).map(|s| s.to_string()),
         use_stream_caching: map.get(USE_STREAM_CACHING).and_then(|s| s.parse().ok()),
         default_view: map.get(DEFAULT_VIEW).and_then(|s| s.parse().ok()),
@@ -44,9 +46,10 @@ pub fn get_settings() -> Result<Settings> {
 }
 
 pub fn update_settings(settings: Settings) -> Result<()> {
-    let mut map: HashMap<String, Option<String>> = HashMap::with_capacity(13);
+    let mut map: HashMap<String, Option<String>> = HashMap::with_capacity(14);
 
     map.insert(MPV_PARAMS.to_string(), settings.mpv_params);
+    map.insert(MPV_PATH.to_string(), settings.mpv_path);
 
     if let Some(recording_path) = settings.recording_path {
         map.insert(RECORDING_PATH.to_string(), Some(recording_path));

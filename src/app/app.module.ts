@@ -6,6 +6,7 @@ import { AppComponent } from './app.component';
 import { NgbModalModule, NgbTooltipModule, NgbTypeaheadModule } from '@ng-bootstrap/ng-bootstrap';
 import { FormsModule } from '@angular/forms';
 import { MatMenuModule } from '@angular/material/menu'
+import { DragDropModule } from '@angular/cdk/drag-drop';
 import { KeyboardShortcutsModule } from 'ng-keyboard-shortcuts';
 import { ToastrModule } from 'ngx-toastr';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
@@ -73,7 +74,8 @@ import { TimeUntilPipe } from './pipes/time-until.pipe';
     KeyboardShortcutsModule.forRoot(),
     MatMenuModule,
     NgbModalModule,
-    NgbTypeaheadModule
+    NgbTypeaheadModule,
+    DragDropModule
   ],
   providers: [
     provideAnimationsAsync()

@@ -27,7 +27,7 @@ export class SourceTileComponent {
   sourceTypeEnum = SourceType;
   editing = false;
   editableSource: Source = {};
-  defaultUserAgent = "Fred TV";
+  defaultUserAgent = "NukeTV";
 
   constructor(
     public memory: MemoryService,
@@ -58,6 +58,20 @@ export class SourceTileComponent {
       invoke("toggle_source", { value: !this.source?.enabled, sourceId: this.source?.id }),
     );
     this.memory.RefreshSources.next(true);
+  }
+
+  async toggleVisibility() {
+    if (!this.source) return;
+    const newValue = !(this.source.is_visible ?? true);
+    this.source.is_visible = newValue;
+    const failed = await this.memory.tryIPC(
+      "Source visibility updated",
+      "Failed to update source visibility",
+      () => invoke("set_source_visibility", { id: this.source!.id, isVisible: newValue }),
+    );
+    if (failed) {
+      this.source.is_visible = !newValue;
+    }
   }
 
   async addCustomChannel() {

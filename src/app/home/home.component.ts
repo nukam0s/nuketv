@@ -89,6 +89,7 @@ export class HomeComponent implements AfterViewInit, OnDestroy {
   currentWindowSize: number = window.innerWidth;
   subscriptions: Subscription[] = [];
   filters?: Filters;
+  sources: Source[] = [];
   chkLiveStream = true;
   chkMovie = true;
   chkSerie = true;
@@ -125,6 +126,7 @@ export class HomeComponent implements AfterViewInit, OnDestroy {
         this.memory.trayEnabled = settings.enable_tray_icon ?? true;
         this.memory.AlwaysAskSave = settings.always_ask_save ?? false;
         this.memory.Sources = new Map(sources.filter((x) => x.enabled).map(s => [s.id!, s]));
+        this.sources = sources.filter((x) => x.enabled);
         if (sources.length == 0) this.reset();
         else {
           getVersion().then((version) => {
@@ -635,6 +637,22 @@ export class HomeComponent implements AfterViewInit, OnDestroy {
 
   async toggleKeywords() {
     this.filters!.use_keywords = !this.filters!.use_keywords;
+    await this.load();
+  }
+
+  async toggleSourceVisibility(source: Source) {
+    if (!source || !this.filters) return;
+    const newValue = !(source.is_visible ?? true);
+    source.is_visible = newValue;
+    const failed = await this.memory.tryIPC(
+      "Source visibility updated",
+      "Failed to update source visibility",
+      () => invoke("set_source_visibility", { id: source.id, isVisible: newValue }),
+    );
+    if (failed) {
+      source.is_visible = !newValue;
+      return;
+    }
     await this.load();
   }
 

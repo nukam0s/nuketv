@@ -1,5 +1,5 @@
 :host {
-    background-color: #292b2c;
+    background-color: var(--nuke-surface-2);
     color: white;
     border-radius: 20px;
 }

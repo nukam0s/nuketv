@@ -31,7 +31,7 @@ button .refresh {
     width: 1.5rem;
     transition: transform 0.3s ease;
   }
-  
+
   button:hover .refresh {
     transform: rotate(360deg);
   }
@@ -69,5 +69,43 @@ button:hover .history {
 .folder {
     height: 1rem;
     width: 1rem;
+}
+
+.source-list {
+    display: flex;
+    flex-direction: column;
+}
+
+.source-drag-row {
+    display: flex;
+    align-items: flex-start;
+}
+
+.source-drag-row app-source-tile {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.drag-handle {
+    cursor: grab;
+    display: inline-flex;
+    align-items: center;
+    margin-right: 0.5rem;
+    margin-top: 0.75rem;
+    color: rgba(255, 255, 255, 0.6);
+    user-select: none;
+}
+
+.drag-handle svg {
+    width: 1.75rem;
+    height: 1.75rem;
+}
+
+.drag-handle:active {
+    cursor: grabbing;
+}
+
+.cdk-drag-placeholder {
+    opacity: 0.35;
 }
 

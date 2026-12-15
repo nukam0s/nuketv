@@ -45,13 +45,18 @@ static ENABLE_TRAY_ICON: LazyLock<bool> = LazyLock::new(|| {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    let builder = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
             let window = app.get_webview_window("main").expect("no main window");
             let _ = window.unminimize();
             let _ = window.show();
             let _ = window.set_focus();
-        }))
+        }));
+    #[cfg(any(target_os = "android", target_os = "ios"))]
+    let builder = tauri::Builder::default();
+
+    builder
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_clipboard_manager::init())
@@ -115,7 +120,9 @@ pub fn run() {
             hide_channel,
             hide_group,
             remove_from_history,
-            get_all_expiries
+            get_all_expiries,
+            reorder_sources,
+            set_source_visibility
         ])
         .setup(|app| {
             app.manage(Mutex::new(AppState {
@@ -318,6 +325,16 @@ fn delete_source(id: i64) -> Result<(), String> {
 #[tauri::command(async)]
 fn toggle_source(value: bool, source_id: i64) -> Result<(), String> {
     sql::set_source_enabled(value, source_id).map_err(map_err_frontend)
+}
+
+#[tauri::command(async)]
+fn reorder_sources(ids: Vec<i64>) -> Result<(), String> {
+    sql::reorder_sources(ids).map_err(map_err_frontend)
+}
+
+#[tauri::command(async)]
+fn set_source_visibility(id: i64, is_visible: bool) -> Result<(), String> {
+    sql::set_source_visibility(id, is_visible).map_err(map_err_frontend)
 }
 
 #[tauri::command(async)]

@@ -234,6 +234,13 @@ fn apply_migrations() -> Result<()> {
               ANALYZE;
             "#,
         ),
+        M::up(
+            r#"
+              ALTER TABLE sources ADD COLUMN order_index integer;
+              ALTER TABLE sources ADD COLUMN is_visible integer DEFAULT 1;
+              UPDATE sources SET order_index = id WHERE order_index IS NULL;
+            "#,
+        ),
     ]);
     migrations.to_latest(&mut sql)?;
     Ok(())
@@ -258,9 +265,19 @@ pub fn create_or_find_source_by_name(tx: &Transaction, source: &Source) -> Resul
     if let Some(id) = id {
         return Ok(id);
     }
+    // New sources are appended after the current highest order index so
+    // existing ordering is preserved (lower `order_index` appears first).
+    let order_index = match source.order_index {
+        Some(order_index) => order_index,
+        None => tx.query_row(
+            "SELECT COALESCE(MAX(order_index), -1) + 1 FROM sources",
+            [],
+            |r| r.get::<_, i64>(0),
+        )?,
+    };
     tx.execute(
-    "INSERT INTO sources (name, source_type, url, username, password, use_tvg_id, user_agent, max_streams, last_updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-    params![source.name, source.source_type.clone() as u8, source.url, source.username, source.password, source.use_tvg_id, source.user_agent, source.max_streams, chrono::Utc::now().timestamp()],
+    "INSERT INTO sources (name, source_type, url, username, password, use_tvg_id, user_agent, max_streams, last_updated, order_index, is_visible) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    params![source.name, source.source_type.clone() as u8, source.url, source.username, source.password, source.use_tvg_id, source.user_agent, source.max_streams, chrono::Utc::now().timestamp(), order_index, source.is_visible],
     )?;
     Ok(tx.last_insert_rowid())
 }
@@ -485,10 +502,12 @@ pub fn search(filters: Filters) -> Result<Vec<Channel>> {
         AND media_type IN ({})
         AND source_id IN ({})
         AND url IS NOT NULL
-        AND hidden = 0"#,
+        AND hidden = 0
+        AND {}"#,
         get_keywords_sql(keywords.len()),
         generate_placeholders(media_types.len()),
         generate_placeholders(filters.source_ids.len()),
+        source_visible_sql("channels"),
     );
     let mut baked_params = 2;
     if filters.view_type == view_type::FAVORITES && filters.series_id.is_none() {
@@ -512,11 +531,24 @@ pub fn search(filters: Filters) -> Result<Vec<Channel>> {
     };
     if filters.view_type == view_type::HISTORY {
         sql_query += "\nAND last_watched IS NOT NULL";
-        sql_query += "\nORDER BY last_watched DESC";
+        sql_query += &format!(
+            "\nORDER BY {0} ASC, last_watched DESC",
+            source_order_sql("channels")
+        );
     } else if filters.season.is_some() {
-        sql_query += &format!("\nORDER BY episode_num {0}, name {0}", order)
+        sql_query += &format!(
+            "\nORDER BY {0} ASC, episode_num {1}, name {1}",
+            source_order_sql("channels"),
+            order
+        )
     } else if filters.sort != sort_type::PROVIDER {
-        sql_query += &format!("\nORDER BY name {}", order);
+        sql_query += &format!(
+            "\nORDER BY {0} ASC, name {1}",
+            source_order_sql("channels"),
+            order
+        );
+    } else {
+        sql_query += &format!("\nORDER BY {0} ASC", source_order_sql("channels"));
     }
     sql_query += "\nLIMIT ?, ?";
     let mut params: Vec<&dyn rusqlite::ToSql> = Vec::with_capacity(
@@ -568,7 +600,12 @@ fn search_series(filters: Filters) -> Result<Vec<Channel>> {
         sort_type::ALPHABETICAL_DESC => "DESC",
         _ => "ASC",
     };
-    sql_query += &format!("\nORDER BY season_number {}", order);
+    sql_query += &format!("\nAND {}", source_visible_sql("seasons"));
+    sql_query += &format!(
+        "\nORDER BY {0} ASC, season_number {1}",
+        source_order_sql("seasons"),
+        order
+    );
     sql_query += "\nLIMIT ?, ?";
     let mut params: Vec<&dyn rusqlite::ToSql> =
         Vec::with_capacity(2 + filters.source_ids.len() + keywords.len());
@@ -845,6 +882,7 @@ fn search_hidden(filters: Filters) -> Result<Vec<Channel>> {
         AND media_type IN ({})
         AND source_id IN ({})
         AND hidden = 1
+        AND EXISTS (SELECT 1 FROM sources WHERE sources.id = channels.source_id AND sources.is_visible = 1)
         UNION ALL
         SELECT id, image, name, NULL as series_id, source_id, NULL as stream_id, NULL as tv_archive, NULL as url, NULL as episode_num, hidden, 3 as media_type, NULL as group_id, NULL as season_id, 0 as favorite
         FROM groups
@@ -852,7 +890,8 @@ fn search_hidden(filters: Filters) -> Result<Vec<Channel>> {
         AND source_id IN ({})
         AND (media_type IS NULL OR media_type IN ({}))
         AND hidden = 1
-        ORDER BY name ASC
+        AND EXISTS (SELECT 1 FROM sources WHERE sources.id = groups.source_id AND sources.is_visible = 1)
+        ORDER BY (SELECT order_index FROM sources WHERE sources.id = source_id) ASC, name ASC
         LIMIT ?, ?
         "#,
         keywords_sql,
@@ -905,6 +944,16 @@ fn generate_placeholders(size: usize) -> String {
         .join(",")
 }
 
+fn source_order_sql(table: &str) -> String {
+    format!("(SELECT order_index FROM sources WHERE sources.id = {table}.source_id)")
+}
+
+fn source_visible_sql(table: &str) -> String {
+    format!(
+        "EXISTS (SELECT 1 FROM sources WHERE sources.id = {table}.source_id AND sources.is_visible = 1)"
+    )
+}
+
 pub fn series_has_episodes(series_id: u64, source_id: i64) -> Result<bool> {
     let sql = get_conn()?;
     let series_exists = sql
@@ -953,13 +1002,20 @@ pub fn search_group(filters: Filters) -> Result<Vec<Channel>> {
         generate_placeholders(media_types.len())
     );
     sql_query += "\nAND hidden = 0";
+    sql_query += &format!("\nAND {}", source_visible_sql("groups"));
     if filters.sort != sort_type::PROVIDER {
         let order = match filters.sort {
             sort_type::ALPHABETICAL_ASC => "ASC",
             sort_type::ALPHABETICAL_DESC => "DESC",
             _ => "ASC",
         };
-        sql_query += &format!("\nORDER BY name {}", order);
+        sql_query += &format!(
+            "\nORDER BY {0} ASC, name {1}",
+            source_order_sql("groups"),
+            order
+        );
+    } else {
+        sql_query += &format!("\nORDER BY {0} ASC", source_order_sql("groups"));
     }
     sql_query += "\nLIMIT ?, ?";
     params.extend(to_to_sql(&keywords));
@@ -1168,7 +1224,7 @@ pub fn remove_last_watched(channel_id: i64) -> Result<()> {
 pub fn get_sources() -> Result<Vec<Source>> {
     let sql = get_conn()?;
     let sources: Vec<Source> = sql
-        .prepare("SELECT * FROM sources")?
+        .prepare("SELECT * FROM sources ORDER BY order_index ASC")?
         .query_map([], row_to_source)?
         .filter_map(Result::ok)
         .collect();
@@ -1210,6 +1266,8 @@ fn row_to_source(row: &Row) -> std::result::Result<Source, rusqlite::Error> {
         max_streams: row.get("max_streams")?,
         stream_user_agent: row.get("stream_user_agent")?,
         last_updated: row.get("last_updated")?,
+        order_index: row.get("order_index")?,
+        is_visible: row.get("is_visible")?,
     })
 }
 
@@ -1232,6 +1290,29 @@ pub fn set_source_enabled(value: bool, source_id: i64) -> Result<()> {
         WHERE id = ?
     "#,
         params![value, source_id],
+    )?;
+    Ok(())
+}
+
+pub fn reorder_sources(ids: Vec<i64>) -> Result<()> {
+    let mut sql = get_conn()?;
+    let tx = sql.transaction()?;
+    // `ids` is the full desired ordering; index is 0-based (lower = first).
+    for (index, id) in ids.iter().enumerate() {
+        tx.execute(
+            "UPDATE sources SET order_index = ? WHERE id = ?",
+            params![index as i64, id],
+        )?;
+    }
+    tx.commit()?;
+    Ok(())
+}
+
+pub fn set_source_visibility(id: i64, is_visible: bool) -> Result<()> {
+    let sql = get_conn()?;
+    sql.execute(
+        "UPDATE sources SET is_visible = ? WHERE id = ?",
+        params![is_visible, id],
     )?;
     Ok(())
 }
@@ -1270,6 +1351,8 @@ pub fn get_custom_source(name: String) -> Source {
         max_streams: None,
         stream_user_agent: None,
         last_updated: None,
+        order_index: None,
+        is_visible: true,
     }
 }
 

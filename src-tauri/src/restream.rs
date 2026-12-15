@@ -33,7 +33,7 @@ const CREATE_NO_WINDOW: u32 = 0x08000000;
 fn start_ffmpeg_listening(channel: Channel, restream_dir: PathBuf) -> Result<Child> {
     let headers = sql::get_channel_headers_by_id(channel.id.context("no channel id")?)?;
     let playlist_dir = get_playlist_dir(restream_dir);
-    let mut command = Command::new(get_bin(FFMPEG_BIN_NAME));
+    let mut command = Command::new(get_bin(FFMPEG_BIN_NAME)?);
     if let Some(headers) = headers {
         if let Some(referrer) = headers.referrer {
             command.arg("-headers");

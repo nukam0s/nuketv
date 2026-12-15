@@ -35,7 +35,7 @@ const MACOS_POTENTIAL_PATHS: [&str; 3] = [
     "/usr/local/bin",    // Homebrew on AMD64 Mac
 ];
 
-const DEFAULT_USER_AGENT: &str = "Fred TV";
+const DEFAULT_USER_AGENT: &str = "NukeTV";
 
 static ILLEGAL_CHARS_REGEX: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r#"[<>:"/\\|?*\x00-\x1F]"#).unwrap());
@@ -252,21 +252,143 @@ fn get_download_path(file_name: String) -> Result<String> {
     path.push(file_name);
     Ok(path.to_string_lossy().to_string())
 }
-pub fn get_bin(bin: &str) -> String {
-    if OS == "linux" || which(bin).is_ok() {
-        return bin.to_string();
-    } else if OS == "macos" {
-        return find_macos_bin(bin);
+fn bin_file_name(bin: &str) -> String {
+    if OS == "windows" && !bin.to_ascii_lowercase().ends_with(".exe") {
+        format!("{bin}.exe")
+    } else {
+        bin.to_string()
     }
-    return get_bin_from_deps(bin);
 }
 
-fn get_bin_from_deps(bin: &str) -> String {
-    let mut path = current_exe().unwrap();
-    path.pop();
-    path.push("deps");
-    path.push(bin);
-    return path.to_string_lossy().to_string();
+fn existing_bin_candidate(path: &Path, file_name: &str) -> Option<String> {
+    let candidate = if path.is_dir() {
+        path.join(file_name)
+    } else {
+        path.to_path_buf()
+    };
+    if candidate.is_file() {
+        Some(candidate.to_string_lossy().to_string())
+    } else {
+        None
+    }
+}
+
+/// Resolves a helper binary (mpv, ffmpeg, yt-dlp) to an executable path.
+///
+/// Candidate order:
+/// 1. Explicit override: `mpv_path` setting (for mpv) or `OPEN_TV_<BIN>_PATH` env var
+/// 2. System PATH (via `which`)
+/// 3. Directories next to the application executable: `<exe_dir>/`, `<exe_dir>/deps/`, `<exe_dir>/bin/`
+/// 4. Common Windows install locations (WinGet links, Program Files, Chocolatey, legacy `C:\open-tv-deps`)
+///
+/// Returns a clear, actionable error naming the missing binary instead of letting
+/// `Command::spawn` fail with a raw OS error like `os error 3` (ERROR_PATH_NOT_FOUND).
+pub fn get_bin(bin: &str) -> Result<String> {
+    if OS == "linux" {
+        return Ok(bin.to_string());
+    }
+    if OS == "macos" {
+        return Ok(find_macos_bin(bin));
+    }
+
+    let file_name = bin_file_name(bin);
+    let mut searched: Vec<String> = Vec::new();
+
+    // 1. Explicit user-configured path (mpv only, via Settings)
+    if bin == "mpv" {
+        if let Ok(settings) = get_settings() {
+            if let Some(custom) = settings.mpv_path.as_deref() {
+                let custom = custom.trim().trim_matches('"').trim();
+                if !custom.is_empty() {
+                    if let Some(found) = existing_bin_candidate(Path::new(custom), &file_name) {
+                        return Ok(found);
+                    }
+                    searched.push(format!("mpv path setting (\"{custom}\")"));
+                }
+            }
+        }
+    }
+
+    // 1b. Environment override: OPEN_TV_MPV_PATH, OPEN_TV_FFMPEG_PATH, ...
+    let env_key = format!("OPEN_TV_{}_PATH", bin.to_uppercase().replace('-', "_"));
+    if let Ok(value) = std::env::var(&env_key) {
+        let value = value.trim().trim_matches('"').trim();
+        if !value.is_empty() {
+            if let Some(found) = existing_bin_candidate(Path::new(value), &file_name) {
+                return Ok(found);
+            }
+            searched.push(format!("{env_key} (\"{value}\")"));
+        }
+    }
+
+    // 2. System PATH
+    if let Ok(path) = which(bin) {
+        if path.is_file() {
+            return Ok(path.to_string_lossy().to_string());
+        }
+    }
+    searched.push("system PATH".to_string());
+
+    // 3. Application directories (exe dir, exe dir/deps, exe dir/bin)
+    let mut search_dirs: Vec<PathBuf> = Vec::new();
+    if let Ok(exe) = current_exe() {
+        if let Some(dir) = exe.parent() {
+            search_dirs.push(dir.to_path_buf());
+            search_dirs.push(dir.join("deps"));
+            search_dirs.push(dir.join("bin"));
+        }
+    }
+
+    // 4. Well-known Windows install locations
+    if OS == "windows" {
+        if let Ok(local) = std::env::var("LOCALAPPDATA") {
+            let local = PathBuf::from(local);
+            search_dirs.push(local.join("Microsoft").join("WinGet").join("Links"));
+            search_dirs.push(local.join("Programs").join("mpv"));
+            search_dirs.push(local.join("Programs").join("ffmpeg").join("bin"));
+            search_dirs.push(local.join("mpv"));
+        }
+        if let Ok(pf) = std::env::var("ProgramFiles") {
+            let pf = PathBuf::from(pf);
+            search_dirs.push(pf.join("mpv"));
+            search_dirs.push(pf.join("MPV Player"));
+            search_dirs.push(pf.join("ffmpeg").join("bin"));
+        }
+        if let Ok(pfx86) = std::env::var("ProgramFiles(x86)") {
+            let pfx86 = PathBuf::from(pfx86);
+            search_dirs.push(pfx86.join("mpv"));
+            search_dirs.push(pfx86.join("MPV Player"));
+        }
+        if let Ok(program_data) = std::env::var("ProgramData") {
+            search_dirs
+                .push(PathBuf::from(program_data).join("chocolatey").join("bin"));
+        }
+        // Legacy path used by the old WiX fragment (windows/fragments/deps.wxs)
+        search_dirs.push(PathBuf::from(r"C:\open-tv-deps"));
+    }
+
+    for dir in &search_dirs {
+        let candidate = dir.join(&file_name);
+        if candidate.is_file() {
+            return Ok(candidate.to_string_lossy().to_string());
+        }
+        searched.push(dir.to_string_lossy().to_string());
+    }
+
+    if OS == "windows" {
+        bail!(
+            "Could not find {file_name}. {} is required for this feature. \
+             Install it and add it to your PATH, place {file_name} next to the NukeTV executable \
+             (or in a 'deps' folder next to it), or set the full path to {file_name} in \
+             Settings -> MPV executable path (or via the {env_key} environment variable). \
+             Locations checked: {}.",
+            bin,
+            searched.join(", ")
+        );
+    }
+
+    // Other platforms (e.g. Android): let the OS resolve the bare binary name
+    Ok(bin.to_string())
 }
 
 pub fn find_macos_bin(bin: &str) -> String {

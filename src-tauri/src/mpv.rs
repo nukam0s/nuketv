@@ -37,7 +37,6 @@ const MPV_BIN_NAME: &str = "mpv";
 const YTDLP_BIN_NAME: &str = "yt-dlp";
 const HTTP_ORIGIN: &str = "origin:";
 const HTTP_REFERRER: &str = "referer:";
-static MPV_PATH: LazyLock<String> = LazyLock::new(|| get_bin(MPV_BIN_NAME));
 static YTDLP_PATH: LazyLock<String> = LazyLock::new(|| find_macos_bin(YTDLP_BIN_NAME));
 
 pub async fn play(
@@ -58,7 +57,8 @@ pub async fn play(
                 .ok()
         })
         .or(None);
-    let args = get_play_args(&channel, record, record_path, &source)?;
+    let mpv_path = get_bin(MPV_BIN_NAME)?;
+    let args = get_play_args(&channel, record, record_path, &source, &mpv_path)?;
     eprintln!("with args: {:?}", args);
 
     if let Some(source) = source.as_ref() {
@@ -67,11 +67,12 @@ pub async fn play(
             .map_err(|e| log::log(format!("{:?}", e)));
     }
 
-    let mut cmd = Command::new(MPV_PATH.clone())
+    let mut cmd = Command::new(&mpv_path)
         .args(args)
         .stdout(Stdio::piped())
         .kill_on_drop(true)
-        .spawn()?;
+        .spawn()
+        .with_context(|| format!("failed to launch mpv at '{}'", mpv_path))?;
     let token = CancellationToken::new();
     let channel_id = channel.id.context("no channel id")?;
     if let Some(source_id) = source.as_ref().and_then(|s| s.id) {
@@ -145,6 +146,7 @@ fn get_play_args(
     record: bool,
     record_path: Option<String>,
     source: &Option<Source>,
+    mpv_path: &str,
 ) -> Result<Vec<String>> {
     let mut args = Vec::new();
     let settings = get_settings()?;
@@ -180,7 +182,7 @@ fn get_play_args(
         };
         args.push(format!("{ARG_RECORD}{path}"));
     }
-    if OS == "macos" && *MPV_PATH != MPV_BIN_NAME {
+    if OS == "macos" && mpv_path != MPV_BIN_NAME {
         args.push(format!("{}{}", ARG_YTDLP_PATH, *YTDLP_PATH));
     }
     args.push(format!("{}{}", ARG_TITLE, channel.name));

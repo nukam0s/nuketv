@@ -66,6 +66,14 @@ pub struct Source {
     pub stream_user_agent: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub last_updated: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub order_index: Option<i64>,
+    #[serde(default = "default_true")]
+    pub is_visible: bool,
+}
+
+fn default_true() -> bool {
+    true
 }
 
 #[derive(Clone, PartialEq, Debug, Deserialize, Serialize)]
@@ -82,6 +90,7 @@ pub struct XtreamStatusUserInfo {
 pub struct Settings {
     pub recording_path: Option<String>,
     pub mpv_params: Option<String>,
+    pub mpv_path: Option<String>,
     pub use_stream_caching: Option<bool>,
     pub default_view: Option<u8>,
     pub volume: Option<u8>,

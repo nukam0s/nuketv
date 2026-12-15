@@ -7,7 +7,7 @@
 }
 
 .download-header {
-  background-color: #202124;
+  background-color: var(--nuke-bg);
   border-bottom: 1px solid #444;
 }
 

@@ -1,4 +1,5 @@
 import { Component, ElementRef, HostListener, ViewChild } from "@angular/core";
+import { CdkDragDrop, moveItemInArray } from "@angular/cdk/drag-drop";
 import { debounceTime, distinctUntilChanged, fromEvent, map, Subscription } from "rxjs";
 import { Settings } from "../models/settings";
 import { invoke } from "@tauri-apps/api/core";
@@ -105,6 +106,22 @@ export class SettingsComponent {
     });
   }
 
+  async drop(event: CdkDragDrop<Source[]>) {
+    if (event.previousIndex === event.currentIndex) return;
+    moveItemInArray(this.sources, event.previousIndex, event.currentIndex);
+    const ids = this.sources
+      .map((source) => source.id)
+      .filter((id): id is number => typeof id === "number");
+    const failed = await this.memory.tryIPC(
+      "Sources reordered",
+      "Failed to reorder sources",
+      () => invoke("reorder_sources", { ids }),
+    );
+    if (failed) {
+      this.getSources();
+    }
+  }
+
   getExpiries() {
     invoke("get_all_expiries").then(expiries => {
       this.expiries = expiries as Record<number, number>;
@@ -153,6 +170,9 @@ export class SettingsComponent {
     this.settings.mpv_params = this.settings.mpv_params?.trim();
     if (this.settings.mpv_params == "")
       this.settings.mpv_params = undefined;
+    this.settings.mpv_path = this.settings.mpv_path?.trim();
+    if (this.settings.mpv_path == "")
+      this.settings.mpv_path = undefined;
     await invoke("update_settings", { settings: this.settings });
   }
 

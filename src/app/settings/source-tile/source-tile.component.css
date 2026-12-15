@@ -1,20 +1,20 @@
 .source {
     border-radius: 0.25rem;
-    background-color: #343a40;
+    background-color: var(--nuke-surface);
     width: 100%;
     padding: 1rem;
     position: relative;
 }
 
 .thin-line {
-    height: 1px;       
+    height: 1px;
     background-color: white;
-    width: 100%;       
-    margin: 0;    
+    width: 100%;
+    margin: 0;
 }
 
 .field {
-    min-width: 12rem; 
+    min-width: 12rem;
     display: inline-block;
 }
 
@@ -35,7 +35,7 @@ button .refresh {
     width: 1.5rem;
     transition: transform 0.3s ease;
   }
-  
+
   button:hover .refresh {
     transform: rotate(360deg);
   }
@@ -100,4 +100,8 @@ button:hover .pen {
     right: 15px;
     opacity: 0.5;
     font-size: 0.8em;
+}
+
+.source-hidden {
+    opacity: 0.55;
 }
