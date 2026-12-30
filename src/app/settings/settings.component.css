@@ -105,6 +105,18 @@ button:hover .history {
     cursor: grabbing;
 }
 
+.stall-timeout .form-control:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.stall-timeout-hint {
+    display: block;
+    margin-top: 0.25rem;
+    font-size: 0.85rem;
+    color: var(--nuke-text-muted);
+}
+
 .cdk-drag-placeholder {
     opacity: 0.35;
 }

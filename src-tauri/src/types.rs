@@ -102,6 +102,8 @@ pub struct Settings {
     pub enable_hwdec: Option<bool>,
     pub always_ask_save: Option<bool>,
     pub enable_gpu: Option<bool>,
+    pub auto_restart_stalled_stream: Option<bool>,
+    pub stall_timeout_seconds: Option<u64>,
 }
 
 #[derive(Clone, PartialEq, Debug, Deserialize, Serialize)]

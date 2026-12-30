@@ -19,6 +19,8 @@ pub const DEFAULT_SORT: &str = "defaultSort";
 pub const ENABLE_HWDEC: &str = "enableHWDEC";
 pub const ALWAYS_ASK_SAVE: &str = "alwaysAskSave";
 pub const ENABLE_GPU: &str = "enableGPU";
+pub const AUTO_RESTART_STALLED_STREAM: &str = "auto_restart_stalled_stream";
+pub const STALL_TIMEOUT_SECONDS: &str = "stall_timeout_seconds";
 
 pub fn get_settings() -> Result<Settings> {
     let map = sql::get_settings()?;
@@ -41,12 +43,18 @@ pub fn get_settings() -> Result<Settings> {
         enable_hwdec: map.get(ENABLE_HWDEC).and_then(|s| s.parse().ok()),
         always_ask_save: map.get(ALWAYS_ASK_SAVE).and_then(|s| s.parse().ok()),
         enable_gpu: map.get(ENABLE_GPU).and_then(|s| s.parse().ok()),
+        auto_restart_stalled_stream: map
+            .get(AUTO_RESTART_STALLED_STREAM)
+            .and_then(|s| s.parse().ok()),
+        stall_timeout_seconds: map
+            .get(STALL_TIMEOUT_SECONDS)
+            .and_then(|s| s.parse().ok()),
     };
     Ok(settings)
 }
 
 pub fn update_settings(settings: Settings) -> Result<()> {
-    let mut map: HashMap<String, Option<String>> = HashMap::with_capacity(14);
+    let mut map: HashMap<String, Option<String>> = HashMap::with_capacity(16);
 
     map.insert(MPV_PARAMS.to_string(), settings.mpv_params);
     map.insert(MPV_PATH.to_string(), settings.mpv_path);
@@ -92,6 +100,18 @@ pub fn update_settings(settings: Settings) -> Result<()> {
     }
     if let Some(gpu) = settings.enable_gpu {
         map.insert(ENABLE_GPU.to_string(), Some(gpu.to_string()));
+    }
+    if let Some(auto_restart) = settings.auto_restart_stalled_stream {
+        map.insert(
+            AUTO_RESTART_STALLED_STREAM.to_string(),
+            Some(auto_restart.to_string()),
+        );
+    }
+    if let Some(timeout) = settings.stall_timeout_seconds {
+        map.insert(
+            STALL_TIMEOUT_SECONDS.to_string(),
+            Some(timeout.to_string()),
+        );
     }
     sql::update_settings(map)?;
     Ok(())

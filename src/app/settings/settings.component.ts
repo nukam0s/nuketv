@@ -12,6 +12,10 @@ import { NgbModal } from "@ng-bootstrap/ng-bootstrap";
 import { ConfirmDeleteModalComponent } from "../confirm-delete-modal/confirm-delete-modal.component";
 import { SORT_TYPES, SortType, getSortTypeText } from "../models/sortType";
 
+const MIN_STALL_TIMEOUT_SECONDS = 5;
+const MAX_STALL_TIMEOUT_SECONDS = 120;
+const DEFAULT_STALL_TIMEOUT_SECONDS = 15;
+
 @Component({
   selector: "app-settings",
   templateUrl: "./settings.component.html",
@@ -30,8 +34,13 @@ export class SettingsComponent {
     enable_hwdec: true,
     always_ask_save: false,
     enable_gpu: false,
+    auto_restart_stalled_stream: true,
+    stall_timeout_seconds: DEFAULT_STALL_TIMEOUT_SECONDS,
   };
   viewModeEnum = ViewMode;
+  minStallTimeout = MIN_STALL_TIMEOUT_SECONDS;
+  maxStallTimeout = MAX_STALL_TIMEOUT_SECONDS;
+  defaultStallTimeout = DEFAULT_STALL_TIMEOUT_SECONDS;
   sources: Source[] = [];
   expiries: Record<number, number> = {};
   sortTypes = SORT_TYPES;
@@ -93,7 +102,27 @@ export class SettingsComponent {
       if (this.settings.enable_hwdec == undefined) this.settings.enable_hwdec = true;
       if (this.settings.always_ask_save == undefined) this.settings.always_ask_save = false;
       if (this.settings.enable_gpu == undefined) this.settings.enable_gpu = false;
+      if (this.settings.auto_restart_stalled_stream == undefined)
+        this.settings.auto_restart_stalled_stream = true;
+      this.settings.stall_timeout_seconds = this.clampStallTimeout(
+        this.settings.stall_timeout_seconds ?? DEFAULT_STALL_TIMEOUT_SECONDS,
+      );
     });
+  }
+
+  clampStallTimeout(value: number): number {
+    if (!Number.isFinite(value)) return DEFAULT_STALL_TIMEOUT_SECONDS;
+    return Math.min(
+      MAX_STALL_TIMEOUT_SECONDS,
+      Math.max(MIN_STALL_TIMEOUT_SECONDS, Math.round(value)),
+    );
+  }
+
+  async onStallTimeoutChange() {
+    this.settings.stall_timeout_seconds = this.clampStallTimeout(
+      this.settings.stall_timeout_seconds ?? DEFAULT_STALL_TIMEOUT_SECONDS,
+    );
+    await this.updateSettings();
   }
 
   getSources() {
@@ -173,6 +202,9 @@ export class SettingsComponent {
     this.settings.mpv_path = this.settings.mpv_path?.trim();
     if (this.settings.mpv_path == "")
       this.settings.mpv_path = undefined;
+    this.settings.stall_timeout_seconds = this.clampStallTimeout(
+      this.settings.stall_timeout_seconds ?? DEFAULT_STALL_TIMEOUT_SECONDS,
+    );
     await invoke("update_settings", { settings: this.settings });
   }
 

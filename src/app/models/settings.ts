@@ -13,4 +13,6 @@ export class Settings {
   enable_hwdec?: boolean;
   always_ask_save?: boolean;
   enable_gpu?: boolean;
+  auto_restart_stalled_stream?: boolean;
+  stall_timeout_seconds?: number;
 }
